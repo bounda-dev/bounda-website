@@ -32,6 +32,13 @@ original, and labelled as such on the page, with a link to report a mistake.
 | port | puerto | ポート | porta |
 | crypto-shredding | crypto-shredding | クリプトシュレッディング | crypto-shredding |
 | in the clear | en claro | 平文で | sem criptografia |
+| forget ledger | registro de olvidos | 忘却台帳 | registro de esquecimentos |
+| keeper (the Durable Object) | keeper | keeper | keeper |
+| fence | barrera | フェンス | barreira |
+| eventual consistency / eventually consistent | consistencia eventual | 結果整合性 | consistência eventual |
+| strongly consistent | fuertemente consistente | 強い整合性を持つ | fortemente consistente |
+| erasure log | log de borrados | 消去ログ | log de apagamentos |
+| restore (noun / verb) | restauración / restaurar | リストア / リストアする | restauração / restaurar |
 
 Notes:
 
