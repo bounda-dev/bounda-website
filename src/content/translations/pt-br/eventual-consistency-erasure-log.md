@@ -17,8 +17,7 @@ consistência eventual, não consegue. Para a maioria dos dados, é uma troca ju
 apagamentos, distinguir as duas é o trabalho inteiro.
 
 O Bounda manteve seu registro de esquecimentos na Cloudflare, no Workers KV, por três semanas e
-meia. Agora eu o removi, e um Durable Object é o único lugar da Cloudflare onde o registro pode
-viver. Se você usa event sourcing, isso pode soar como ir contra a consistência eventual que o
+meia. Agora eu o removi, e o único registro que o Bounda oferece na Cloudflare é um Durable Object. Se você usa event sourcing, isso pode soar como ir contra a consistência eventual que o
 paradigma aceita. Não é, e uma seção deste post explica por quê.
 
 ## O que um registro de esquecimentos faz
@@ -81,7 +80,7 @@ isso não é garantido. Ao ler uma chave,
 [`get`](https://developers.cloudflare.com/kv/api/read-key-value-pairs/) (em inglês) pode devolver
 valores desatualizados, e uma busca que não encontra a chave também fica em cache.
 [Listar](https://developers.cloudflare.com/kv/api/list-keys/) (em inglês) tem o mesmo atraso, e
-nenhuma opção para pedir uma resposta mais recente. Nenhuma dessas páginas dá um limite máximo. E a
+nenhuma opção para pedir uma resposta mais recente. As páginas de leitura e de listagem falam em até 60 segundos, ou o `cacheTtl` que você definir; a primeira acrescenta “or more”. E a
 primeira página encerra a discussão sozinha: se você precisa de consistência mais forte, ela indica
 os Durable Objects.
 
@@ -212,7 +211,7 @@ a restauração não viu é silencioso: ninguém descobre até alguém ler os da
 ## Fora da Cloudflare
 
 O keeper é da Cloudflare, mas o problema não. No Node, os templates do Bounda guardam o registro em
-outro arquivo SQLite ou num segundo banco de dados PostgreSQL, e os dois leem o que acabou de ser
+um arquivo SQLite próprio ou num banco de dados PostgreSQL próprio, e os dois leem o que acabou de ser
 escrito: não existe um “ainda não visível”. O buraco volta, em qualquer runtime, assim que o
 registro é lido de algo eventual:
 
