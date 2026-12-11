@@ -17,8 +17,7 @@ consistencia eventual, no puede. Para casi todos los datos es un buen trato. Par
 distinguirlas es todo su trabajo.
 
 Bounda guardó su registro de olvidos en Cloudflare, en Workers KV, durante tres semanas y media.
-Ahora lo he quitado, y un Durable Object queda como el único sitio de Cloudflare donde puede vivir
-el registro. Si usas event sourcing, puede sonar a ir contra la consistencia eventual que el
+Ahora lo he quitado, y el único registro que Bounda ofrece en Cloudflare es un Durable Object. Si usas event sourcing, puede sonar a ir contra la consistencia eventual que el
 paradigma da por buena. No lo es, y una sección de este post explica por qué.
 
 ## Qué hace un registro de olvidos
@@ -81,7 +80,7 @@ está garantizado. Al leer una clave,
 [`get`](https://developers.cloudflare.com/kv/api/read-key-value-pairs/) (en inglés) puede devolver
 valores obsoletos, y una búsqueda que no encuentra la clave también se cachea.
 [Listar](https://developers.cloudflare.com/kv/api/list-keys/) (en inglés) tiene el mismo retraso, y
-ninguna opción para pedir una respuesta más fresca. Ninguna de estas páginas da un límite superior. Y la
+ninguna opción para pedir una respuesta más fresca. Las páginas de leer y listar hablan de hasta 60 segundos, o el `cacheTtl` que fijes; la primera añade "or more". Y la
 primera página zanja la discusión ella sola: si necesitas una consistencia más fuerte, te remite a
 los Durable Objects.
 
@@ -214,7 +213,7 @@ es silencioso: nadie se entera hasta que alguien lee los datos de esa persona.
 ## Fuera de Cloudflare
 
 El keeper es de Cloudflare, pero el problema no. En Node, las plantillas de Bounda guardan el
-registro en otro fichero SQLite o en una segunda base de datos PostgreSQL, y las dos leen lo que se acaba de escribir: no hay
+registro en un fichero SQLite propio o en una base de datos PostgreSQL propia, y las dos leen lo que se acaba de escribir: no hay
 un "todavía no se ve". El agujero vuelve, con cualquier runtime, en cuanto el registro se lee desde
 algo eventual:
 

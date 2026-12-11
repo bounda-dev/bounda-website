@@ -1,12 +1,11 @@
 ---
 title: Eventual consistency cannot prove you forgot someone
 description: An erasure log on eventually consistent storage cannot tell an entry not visible yet from no entry. Why Bounda removed its Workers KV forget ledger, and what the replacement costs.
-date: 2026-12-01
+date: 2026-12-11
 kind: engineering
 tryIt:
   label: Forget a buyer in the live demo
   href: https://demo.bounda.dev/?scene=forget
-draft: true
 ---
 
 You keep a list of the people whose data you erased. It may be the suppression list your mailing tool checks,
@@ -20,7 +19,7 @@ it cannot. For most data that is a fair trade. For an erasure log, telling them 
 job.
 
 Bounda kept its forget ledger on Cloudflare in Workers KV for three and a half weeks. Now I have
-removed it, and a Durable Object is the only place on Cloudflare where the ledger can live. If you
+removed it, and the only ledger Bounda offers on Cloudflare is a Durable Object. If you
 do event sourcing, that may sound like going against the eventual consistency the paradigm accepts.
 It is not, and one section of this post explains why.
 
@@ -82,7 +81,7 @@ it was made it is usually visible at once, and the same page says that is not gu
 key, [`get`](https://developers.cloudflare.com/kv/api/read-key-value-pairs/) "may return stale
 values", and a lookup that finds no key is cached as well.
 [Listing](https://developers.cloudflare.com/kv/api/list-keys/) has the same delay, and no option to
-ask for a fresher answer. None of these pages gives an upper bound. And the first page ends the
+ask for a fresher answer. The pages on reading and listing put it at up to 60 seconds, or the `cacheTtl` you set; the first page adds "or more". And the first page ends the
 argument itself: if you need stronger consistency, it points you to Durable Objects.
 
 None of this is a flaw in KV. It is eventually consistent by design, and that is what makes it fast
@@ -212,7 +211,7 @@ out until someone reads the person's data.
 ## Outside Cloudflare
 
 The keeper is Cloudflare's, but the problem is not. On Node, Bounda's templates keep the ledger in
-another SQLite file or in a second PostgreSQL database, and both read what was just written: there
+a SQLite file of its own or in a PostgreSQL database of its own, and both read what was just written: there
 is no "not visible yet". The hole comes back, on any runtime, as soon as the ledger is read from
 something eventual:
 
