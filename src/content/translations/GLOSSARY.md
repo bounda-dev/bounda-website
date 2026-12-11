@@ -39,6 +39,20 @@ original, and labelled as such on the page, with a link to report a mistake.
 | strongly consistent | fuertemente consistente | 強い整合性を持つ | fortemente consistente |
 | erasure log | log de borrados | 消去ログ | log de apagamentos |
 | restore (noun / verb) | restauración / restaurar | リストア / リストアする | restauração / restaurar |
+| pull request | la pull request | プルリクエスト | o pull request |
+| run (of CI) | ejecución | 実行 | execução |
+| runner | runner | ランナー | runner |
+| shard | shard | シャード | shard |
+| timeout | timeout | タイムアウト | timeout |
+| mutation testing | mutation testing | ミューテーションテスト | mutation testing |
+| mutant | mutante | ミュータント | mutante |
+| killed / survived (a mutant) | muere / sobrevive | 殺される / 生き残る | morre / sobrevive |
+| survivor | superviviente | 生き残ったミュータント | sobrevivente |
+| mutation score | nota | ミューテーションスコア | nota |
+| report (Stryker's) | informe | レポート | relatório |
+| threshold | umbral | しきい値 | limiar |
+| floor (a score that can only be lower) | suelo | 下限 | piso |
+| mask | máscara | マスク | máscara |
 
 Notes:
 
