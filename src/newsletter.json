@@ -1,5 +1,5 @@
 {
-  "enabled": false,
+  "enabled": true,
   "from": "Bounda <newsletter@bounda.dev>",
   "segment": "8cc2f863-7f0c-41ed-bbfc-96962d1bfb9c",
   "since": "2026-12-14"
