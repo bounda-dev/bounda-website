@@ -1,8 +1,8 @@
 # Translation glossary
 
 How the blog's translations render Bounda's vocabulary, so every post says the same thing the same
-way. Taken from the posts already published; a new term is added here the first time a post uses
-it. Code, identifiers, file names and error codes are never translated.
+way. Taken from the posts already published; a new term is added here the first time a translation
+uses it. Code, identifiers, file names and error codes are never translated.
 
 Spanish is reviewed by the author. Japanese and Brazilian Portuguese are machine translations,
 checked before publishing by translating them back to English and comparing them with the

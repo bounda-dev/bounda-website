@@ -1,7 +1,7 @@
 import type { CollectionEntry } from "astro:content";
 
-// The blog's languages. English is the original and lives at /blog/; a translation lives at
-// /<locale>/blog/, written from the English post when it is published.
+// The blog's languages. English is the original and lives at /blog/; a translation, which a post
+// may or may not have, lives at /<locale>/blog/.
 
 export type Locale = "en" | "es" | "ja" | "pt-br";
 
