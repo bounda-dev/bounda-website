@@ -73,6 +73,15 @@ const sha256 = async (text: string): Promise<string> =>
 
 const to = (request: Request, path: string): Response => Response.redirect(new URL(path, request.url).href, 303);
 
+/** The posted form; a body that is not one (empty, JSON, garbage) reads as an empty form, not a 500. */
+const formOf = async (request: Request): Promise<FormData> => {
+  try {
+    return await request.formData();
+  } catch {
+    return new FormData();
+  }
+};
+
 const confirmationEmail = (link: string) => ({
   subject: "Confirm your subscription to the Bounda blog",
   text: [
@@ -90,7 +99,7 @@ const confirmationEmail = (link: string) => ({
 });
 
 const subscribe = async (request: Request, env: Env, secret: string): Promise<Response> => {
-  const form = await request.formData();
+  const form = await formOf(request);
   // The trap field is hidden from people; whatever fills it is a bot, told nothing.
   if (form.get("website")) return to(request, "/newsletter/check/");
   const email = String(form.get("email") ?? "")
@@ -146,7 +155,7 @@ export default {
     if (url.pathname === "/api/subscribe" && request.method === "POST") return subscribe(request, env, secret);
 
     if (url.pathname === "/api/confirm") {
-      const token = request.method === "POST" ? String((await request.formData()).get("t") ?? "") : (url.searchParams.get("t") ?? "");
+      const token = request.method === "POST" ? String((await formOf(request)).get("t") ?? "") : (url.searchParams.get("t") ?? "");
       const email = await verify(secret, token, Date.now());
       if (!email) return to(request, "/newsletter/expired/");
       if (request.method === "GET") return confirmPage(request, env, token);
