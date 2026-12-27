@@ -5,11 +5,14 @@
 //   GET  /api/confirm    the confirmation page, with a button (a mail scanner opening the link
 //                        confirms nothing)
 //   POST /api/confirm    adds the address to the Resend segment the posts are sent to
+//   GET  /api/subscribers  how many are subscribed and how many left, as two numbers, for a
+//                        workflow of this organization (worker/workflow-identity.ts)
 //
 // The link carries the address and an expiry, signed with NEWSLETTER_SECRET. Secrets, set with
 // `wrangler secret put`: RESEND_API_KEY and NEWSLETTER_SECRET. The rest is src/newsletter.json.
 
 import newsletter from "../src/newsletter.json";
+import { isOurWorkflow } from "./workflow-identity";
 
 interface Env {
   readonly ASSETS: { fetch(request: Request | URL): Promise<Response> };
@@ -145,6 +148,25 @@ const confirm = async (env: Env, email: string): Promise<boolean> => {
   return true;
 };
 
+interface Page {
+  readonly data: readonly { readonly id: string; readonly unsubscribed: boolean }[];
+  readonly has_more?: boolean;
+}
+
+/** The segment's size, never who is in it. */
+const subscribers = async (env: Env): Promise<Response> => {
+  const count = { subscribed: 0, unsubscribed: 0 };
+  for (let after = ""; ; ) {
+    const answer = await resend(env, `/segments/${newsletter.segment}/contacts?limit=100${after && `&after=${after}`}`, "GET");
+    if (!answer.ok) return new Response("Resend did not answer", { status: 502 });
+    const { data, has_more } = (await answer.json()) as Page;
+    for (const { unsubscribed } of data) count[unsubscribed ? "unsubscribed" : "subscribed"]++;
+    const last = data.at(-1);
+    if (!has_more || !last) return Response.json(count, { headers: { "Cache-Control": "no-store" } });
+    after = last.id;
+  }
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -153,6 +175,10 @@ export default {
     if (!ready) return new Response("Not found", { status: 404 });
 
     if (url.pathname === "/api/subscribe" && request.method === "POST") return subscribe(request, env, secret);
+
+    if (url.pathname === "/api/subscribers" && request.method === "GET" && (await isOurWorkflow(request, `${url.origin}${url.pathname}`))) {
+      return subscribers(env);
+    }
 
     if (url.pathname === "/api/confirm") {
       const token = request.method === "POST" ? String((await formOf(request)).get("t") ?? "") : (url.searchParams.get("t") ?? "");
