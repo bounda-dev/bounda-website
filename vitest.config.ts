@@ -10,6 +10,7 @@ export default defineConfig({
         test: { name: "worker", include: ["worker/**/*.test.ts"] },
       },
       { test: { name: "scripts", include: ["scripts/**/*.test.ts"] } },
+      { test: { name: "site", include: ["test/**/*.test.ts"] } },
     ],
   },
 });
