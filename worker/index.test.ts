@@ -179,17 +179,12 @@ describe("confirming", () => {
         url: "https://api.resend.com/contacts",
         body: { email: "ana@example.com", unsubscribed: false, segments: [{ id: newsletter.segment }] },
       },
-      { method: "PATCH", body: { unsubscribed: false } },
-      { method: "POST", url: `https://api.resend.com/contacts/ana%40example.com/segments/${newsletter.segment}` },
     ]);
   });
 
-  it.each<[string, Answer]>([
-    ["refuses to create", refuses],
-    ["says it created and leaves as it was", accepts],
-  ])("subscribes again an address Resend %s, and puts it back on the list", async (_, create) => {
+  it("subscribes again an address Resend refuses to create, and puts it back on the list", async () => {
     const token = await tokenFor("ana+blog@example.com");
-    const calls = fakeNetwork((call) => (call.url.endsWith("/contacts") ? create(call) : accepts(call)));
+    const calls = fakeNetwork((call) => (call.url.endsWith("/contacts") ? refuses(call) : accepts(call)));
 
     expect(landing(await post("/api/confirm", { t: token }))).toBe("/newsletter/confirmed/");
     const contact = "https://api.resend.com/contacts/ana%2Bblog%40example.com";

@@ -150,13 +150,12 @@ const confirmPage = async (request: Request, env: Env, token: string): Promise<R
 
 /** Adds the address to the segment, whether or not Resend already knows it. */
 const confirm = async (env: Env, email: string): Promise<boolean> => {
-  // Resend does not say what creating a contact it already has does to it, so its answer proves
-  // nothing: the update is what brings back someone who had left, and fails if there is no contact.
-  await resend(env, "/contacts", "POST", { email, unsubscribed: false, segments: [{ id: newsletter.segment }] });
+  const created = await resend(env, "/contacts", "POST", { email, unsubscribed: false, segments: [{ id: newsletter.segment }] });
+  if (created.ok) return true;
   const contact = encodeURIComponent(email);
   const updated = await resend(env, `/contacts/${contact}`, "PATCH", { unsubscribed: false });
   if (!updated.ok) return false;
-  // Every contact is created with the segment; this only mends one that lost it.
+  // Every contact is created here with the segment; this only mends one that lost it.
   await resend(env, `/contacts/${contact}/segments/${newsletter.segment}`, "POST");
   return true;
 };
