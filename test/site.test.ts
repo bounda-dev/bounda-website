@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { BASALT, BONE } from "../src/email/frame";
 import { LOCALES } from "../src/i18n";
 import newsletter from "../src/newsletter.json";
 
@@ -28,9 +29,9 @@ const unescape = (text: string): string =>
 const attributes = (html: string, tag: string, name: string): string[] =>
   [...html.matchAll(new RegExp(`<${tag}\\b[^>]*?\\s${name}="([^"]*)"`, "g"))].map(([, value]) => unescape(value ?? ""));
 
-/** Every page, by its address. */
+/** Every page, by its address. The emails of the posts are not pages: nobody browses to them. */
 const pages = new Map<string, string>(
-  files.filter((file) => file.endsWith(".html")).map((file) => [`/${file.replace(/index\.html$/, "")}`, read(file)]),
+  files.filter((file) => file.endsWith(".html") && !file.endsWith("/email.html")).map((file) => [`/${file.replace(/index\.html$/, "")}`, read(file)]),
 );
 
 interface Source {
@@ -121,6 +122,41 @@ describe("the feed", () => {
     expect(headings.length).toBeGreaterThan(0);
     for (const heading of headings) expect(content).toContain(text(heading));
     expect(text(pages.get(`/blog/${slug}/`) ?? "")).toContain(content);
+  });
+});
+
+// What scripts/newsletter.mjs sends for each post.
+describe("the emails", () => {
+  it.each(published)("$slug goes in full, with nothing a mail client cannot resolve", ({ slug, headings }) => {
+    const html = read(`blog/${slug}/email.html`);
+
+    for (const heading of headings) expect(text(html)).toContain(text(heading));
+    expect(html).toContain('href="{{{RESEND_UNSUBSCRIBE_URL}}}"');
+    expect(html).not.toMatch(/var\(--|undefined|<script/);
+    // Gmail cuts a longer one, and the link to leave with it.
+    expect(Buffer.byteLength(html)).toBeLessThan(102_000);
+    const targets = [...attributes(html, "a", "href"), ...attributes(html, "img", "src"), ...[...html.matchAll(/url\(([^)]*)\)/g)].map(([, url]) => url ?? "")];
+    for (const target of targets.filter((target) => !target.startsWith("{{{"))) {
+      expect(target).toMatch(/^(?:https:|mailto:)/);
+      const { origin, pathname } = new URL(target);
+      if (origin === SITE) expect(pages.has(pathname) || files.includes(pathname.slice(1)), target).toBe(true);
+    }
+  });
+
+  it("are in the colours of the site", () => {
+    const tokens = readFileSync(`${root}src/styles/tokens.css`, "utf8");
+    const [bone = ""] = tokens.match(/:root \{[^}]*\}/) ?? [];
+    const [basalt = ""] = tokens.match(/:root\[data-theme="dark"\] \{[^}]*\}/) ?? [];
+    for (const [token, value] of Object.entries(BONE)) expect(bone).toContain(`--${token}: ${value};`);
+    for (const [token, value] of Object.entries(BASALT)) expect(basalt).toContain(`--${token}: ${value};`);
+  });
+
+  it.each(published)("$slug has every colour in dark mode too", ({ slug }) => {
+    const html = read(`blog/${slug}/email.html`);
+    const [dark = ""] = html.match(/@media \(prefers-color-scheme:dark\)\{.*?\}\}/) ?? [];
+    const used = new Set([...html.matchAll(/ style="([^"]*)"/g)].flatMap(([, style = ""]) => style.match(/(?:color:|background:|solid )#[\da-f]{6}/g) ?? []));
+    expect(used.size).toBeGreaterThan(5);
+    for (const colour of used) expect(dark).toContain(`[style*="${colour}"]`);
   });
 });
 

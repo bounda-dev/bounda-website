@@ -28,6 +28,8 @@ const config = { enabled: true, from: "Bounda <newsletter@example.com>", segment
 const DAY = 24 * 60 * 60 * 1000;
 const since = new Date(config.since).getTime();
 const address = (slug: string) => `https://bounda.dev/blog/${slug}/`;
+/** What the site serves at a post's email.html. */
+const emailOf = (slug: string) => `<h1>${slug}</h1><a href="{{{RESEND_UNSUBSCRIBE_URL}}}">Unsubscribe</a>`;
 /** What the broadcast of a post is named, by which the script knows it was sent. */
 const nameOf = (slug: string, day: number) => `${new Date(since + day * DAY).toISOString().slice(0, 10)} ${address(slug)}`;
 const post = (slug: string, day: number, more: Partial<Post> = {}): Post => ({
@@ -43,6 +45,8 @@ let posts: readonly Post[];
 let names: string[];
 let sent: Broadcast[];
 let feedStatus: number;
+/** What is served in place of an email. */
+let instead: { readonly status: number; readonly text: string } | undefined;
 let mailed: { readonly to: readonly string[]; readonly subject: string; readonly html: string }[];
 let refused: string | undefined;
 /** Who is in the segment, a page each two. */
@@ -85,6 +89,8 @@ const answer = async (method: string, address: string, body: string): Promise<{ 
     contacts = contacts.filter((contact) => contact.id !== id);
     return { status: 200, text: '{"deleted":true}' };
   }
+  const [, slug] = address.match(/^https:\/\/bounda\.dev\/blog\/([^/]+)\/email\.html$/) ?? [];
+  if (slug) return instead ?? { status: 200, text: emailOf(slug) };
   if (address === "https://api.resend.com/emails" && method === "POST") {
     mailed.push(JSON.parse(body));
     return { status: 200, text: '{"id":"1"}' };
@@ -110,6 +116,7 @@ beforeEach(() => {
   names = [];
   sent = [];
   feedStatus = 200;
+  instead = undefined;
   mailed = [];
   refused = undefined;
   contacts = [];
@@ -138,12 +145,7 @@ const run = async (
 
 describe("sending new posts", () => {
   it("sends a post to the list, whole, with a link to leave", async () => {
-    posts = [
-      post("new", 1, {
-        title: 'Forget "Ana" & <everyone>',
-        content: '<p>Hi &amp; bye, <a href="/blog/other/">other</a> <img src="/a.png"></p>\n<pre><code>a &lt; b\n  c</code></pre>',
-      }),
-    ];
+    posts = [post("new", 1, { title: 'Forget "Ana" & <everyone>' })];
 
     expect((await run()).code).toBe(0);
 
@@ -156,13 +158,7 @@ describe("sending new posts", () => {
       segment_id: config.segment,
       send: true,
     });
-    expect(broadcast.html).toContain("Forget &quot;Ana&quot; &amp; &lt;everyone&gt;</a></h1>");
-    expect(broadcast.html.replace(/<(a|img|pre|code) style="[^"]*"/g, "<$1")).toContain(
-      '<p>Hi &amp; bye, <a href="https://bounda.dev/blog/other/">other</a> <img src="https://bounda.dev/a.png"></p>\n<pre><code>a &lt; b\n  c</code></pre>',
-    );
-    for (const element of ["pre", "img"]) expect(broadcast.html).toMatch(new RegExp(`<${element} style="[^"]*(white-space:pre-wrap|max-width:100%)`));
-    expect(broadcast.html).toContain(`href="${address("new")}"`);
-    expect(broadcast.html).toContain('href="{{{RESEND_UNSUBSCRIBE_URL}}}"');
+    expect(broadcast.html).toBe(emailOf("new"));
   });
 
   it("sends each post once, however often it runs", async () => {
@@ -255,6 +251,17 @@ describe("sending new posts", () => {
   ])("fails, and sends nothing, when the feed %s", async (_, breakIt) => {
     posts = [post("new", 1)];
     breakIt();
+
+    expect((await run()).code).not.toBe(0);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ["is not there", { status: 404, text: "Not found" }],
+    ["is some other page", { status: 200, text: "<h1>Bounda</h1>" }],
+  ])("fails, and sends nothing, when the email of a post %s", async (_, served) => {
+    posts = [post("new", 1)];
+    instead = served;
 
     expect((await run()).code).not.toBe(0);
     expect(sent).toEqual([]);

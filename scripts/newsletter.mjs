@@ -51,36 +51,16 @@ const published = [...feed.matchAll(/<item>([\s\S]*?)<\/item>/g)]
 // The blog has posts, so a feed without any is a broken one, not a quiet week.
 if (published.length === 0) throw new Error(`${FEED}: no posts in it`);
 
-const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const UNSUBSCRIBE = "{{{RESEND_UNSUBSCRIBE_URL}}}";
 
-// Links in the feed may be relative to the site; in an email they must be absolute.
-const absolute = (html) => html.replace(/(href|src)="\//g, '$1="https://bounda.dev/');
-
-// The feed carries no styles, and mail clients drop a stylesheet, so each element takes its own. Code
-// wraps: many clients cannot scroll a block, and one long line would widen the whole email.
-const STYLES = {
-  pre: "margin:20px 0;padding:14px 16px;background:#F6F4EF;border:1px solid #D3CFC5;border-radius:4px;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;",
-  code: "font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;",
-  table: "width:100%;margin:20px 0;border-collapse:collapse;font-size:14px;line-height:1.45;",
-  th: "padding:8px 10px 8px 0;border-bottom:1px solid #1A1916;text-align:left;vertical-align:top;",
-  td: "padding:8px 10px 8px 0;border-bottom:1px solid #D3CFC5;vertical-align:top;",
-  img: "display:block;max-width:100%;height:auto;margin:20px 0;",
-  a: "color:#8A5508;",
+/** The email of a post, as the site built it (src/email/post.ts). */
+const email = async (post) => {
+  const url = `${post.link}email.html`;
+  const page = await fetch(url);
+  const html = await page.text();
+  if (!page.ok || !html.includes(UNSUBSCRIBE)) throw new Error(`${url}: ${page.status}, not the email of a post`);
+  return html;
 };
-const styled = (html) => html.replace(/<(pre|code|table|th|td|img|a)(?=[\s>])/g, (tag, name) => `${tag} style="${STYLES[name]}"`);
-
-const email = (post) => `<!doctype html>
-<html lang="en">
-<body style="margin:0;padding:24px;background:#ECEAE4;color:#1A1916;font:16px/1.6 -apple-system,'Segoe UI',sans-serif;">
-<div style="max-width:620px;margin:0 auto;">
-<p style="margin:0 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#5F5B53;">Bounda blog</p>
-<h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;"><a href="${post.link}" style="color:#1A1916;text-decoration:none;">${escape(post.title)}</a></h1>
-${styled(absolute(post.content))}
-<hr style="border:0;border-top:1px solid #D3CFC5;margin:32px 0 16px;">
-<p style="font-size:13px;color:#5F5B53;">Read it on <a href="${post.link}" style="color:#8A5508;">bounda.dev</a>. You get this because you subscribed there. <a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#8A5508;">Unsubscribe</a>.</p>
-</div>
-</body>
-</html>`;
 
 if (testing) {
   const post = published.find(({ link }) => link.endsWith(`/blog/${slug}/`));
@@ -92,7 +72,7 @@ if (testing) {
       to: [CONTACT],
       subject: `[Test] ${post.title}`,
       // Only a broadcast has a link to leave: here it goes nowhere.
-      html: email(post).replace("{{{RESEND_UNSUBSCRIBE_URL}}}", post.link),
+      html: (await email(post)).replace(UNSUBSCRIBE, post.link),
     }),
   });
   console.log(`newsletter: sent ${post.link} to ${CONTACT} only`);
@@ -130,7 +110,7 @@ for (const post of missing) {
       from: config.from,
       subject: post.title,
       name: `${day(post)} ${post.link}`,
-      html: email(post),
+      html: await email(post),
       send: true,
     }),
   });

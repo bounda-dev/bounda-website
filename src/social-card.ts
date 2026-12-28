@@ -179,3 +179,24 @@ export const articleCard = (article: Article): Promise<Uint8Array<ArrayBuffer>> 
     cjk: article.locale === "ja",
   });
 };
+
+/** A title alone, in the display face, at twice the width it is shown at. */
+export const titleImage = async (title: string, width: number, ground: { readonly bg: string; readonly text: string }): Promise<Uint8Array<ArrayBuffer>> => {
+  const drawn = node(
+    "div",
+    {
+      display: "flex",
+      width,
+      background: ground.bg,
+      color: ground.text,
+      fontFamily: "Science Gothic",
+      fontWeight: 600,
+      fontSize: title.length > 32 ? 36 : 42,
+      lineHeight: 1.12,
+      letterSpacing: -0.4,
+    },
+    title,
+  );
+  const svg = await satori(drawn as Parameters<typeof satori>[0], { width, fonts: await fonts });
+  return new Uint8Array(new Resvg(svg, { fitTo: { mode: "width", value: width * 2 } }).render().asPng());
+};

@@ -11,6 +11,7 @@
 // The link carries the address and an expiry, signed with NEWSLETTER_SECRET. Secrets, set with
 // `wrangler secret put`: RESEND_API_KEY and NEWSLETTER_SECRET. The rest is src/newsletter.json.
 
+import { BONE, DISPLAY, frame, LABEL } from "../src/email/frame";
 import newsletter from "../src/newsletter.json";
 import { isOurWorkflow } from "./workflow-identity";
 
@@ -95,11 +96,14 @@ const confirmationEmail = (link: string) => ({
     "",
     "If it was not you, ignore this email and nothing happens. The link expires in 48 hours.",
   ].join("\n"),
-  html: [
-    "<p>Someone, hopefully you, asked to get each new post of the Bounda blog at this address.</p>",
-    `<p><a href="${link}">Confirm the subscription</a></p>`,
-    "<p>If it was not you, ignore this email and nothing happens. The link expires in 48 hours.</p>",
-  ].join(""),
+  html: frame({
+    title: "Confirm your subscription",
+    preview: "One click, and each new post comes to this address.",
+    body: `<h1 style="margin:44px 0 16px;font-family:${DISPLAY};font-weight:600;font-size:26px;line-height:1.2;">Confirm your subscription</h1>
+<p style="margin:0 0 28px;">Someone, hopefully you, asked to get each new post of the Bounda blog at this address.</p>
+<p style="margin:0;"><a href="${link}" style="display:inline-block;padding:14px 22px;border:1px solid ${BONE.text};border-radius:2px;background:${BONE.text};color:${BONE.bg};text-decoration:none;${LABEL}">Confirm</a></p>`,
+    footer: "If it was not you, ignore this email and nothing happens. The link expires in 48 hours.",
+  }),
 });
 
 /** Whom a sign-up counts against: an IPv6 client holds a whole /64, so its addresses count as one. */
