@@ -1,6 +1,7 @@
 name: Newsletter
 
-# Sends each new post of the blog's feed to the newsletter, once (scripts/newsletter.mjs).
+# Sends each new post of the blog's feed to the newsletter, once (scripts/newsletter.mjs), and deletes
+# whoever has unsubscribed (scripts/unsubscribed.mjs).
 # Does nothing while src/newsletter.json says "enabled": false.
 
 on:
@@ -26,5 +27,10 @@ jobs:
         with:
           node-version: 24.24.0
       - run: node scripts/newsletter.mjs
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      # Whatever became of the posts: the privacy page gives this a deadline.
+      - run: node scripts/unsubscribed.mjs
+        if: ${{ !cancelled() }}
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

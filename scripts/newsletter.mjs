@@ -9,32 +9,13 @@
 // Off while src/newsletter.json says `"enabled": false`. Posts published before its `since` are
 // never sent.
 
-import { readFileSync } from "node:fs";
+import { all, config, ready, resend } from "./resend.mjs";
 
 const FEED = "https://bounda.dev/blog/rss.xml";
-const RESEND = "https://api.resend.com";
 
-const config = JSON.parse(readFileSync(new URL("../src/newsletter.json", import.meta.url), "utf8"));
 const dryRun = process.argv.includes("--dry-run");
 
-if (!config.enabled) {
-  console.log("newsletter: off (src/newsletter.json), nothing to do");
-  process.exit(0);
-}
-const key = process.env.RESEND_API_KEY;
-if (!key || !config.segment) {
-  console.error("newsletter: RESEND_API_KEY and the segment in src/newsletter.json are both needed");
-  process.exit(1);
-}
-
-const resend = async (path, init = {}) => {
-  const response = await fetch(`${RESEND}${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init.headers },
-  });
-  if (!response.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${response.status} ${await response.text()}`);
-  return response.json();
-};
+ready();
 
 const unescape = (text) =>
   text
@@ -63,14 +44,7 @@ const posts = [...feed.matchAll(/<item>([\s\S]*?)<\/item>/g)]
   .filter((post) => post.date >= new Date(config.since))
   .sort((a, b) => a.date - b.date);
 
-/** Every broadcast's name, across pages. */
-const sent = new Set();
-for (let after; ; ) {
-  const page = await resend(`/broadcasts?limit=100${after ? `&after=${after}` : ""}`);
-  for (const broadcast of page.data) sent.add(broadcast.name);
-  if (!page.has_more || page.data.length === 0) break;
-  after = page.data.at(-1).id;
-}
+const sent = new Set((await all("/broadcasts")).map(({ name }) => name));
 
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
