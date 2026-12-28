@@ -35,7 +35,7 @@ export interface Language {
   readonly newsletter: Newsletter;
 }
 
-/** The newsletter's form: each new post by email, sent from the English feed. */
+/** The newsletter's form: each new post by email, sent from the English feed, which a translated form says. */
 export interface Newsletter {
   readonly heading: string;
   readonly lead: string;
@@ -93,7 +93,7 @@ export const LANGUAGES: Record<Locale, Language> = {
     alsoIn: "",
     newsletter: {
       heading: "Newsletter",
-      lead: "Cada post nuevo por email. Nada más.",
+      lead: "Cada post nuevo por email, en inglés. Nada más.",
       email: "Dirección de email",
       subscribe: "Suscribirme",
     },
@@ -120,7 +120,7 @@ export const LANGUAGES: Record<Locale, Language> = {
     alsoIn: "",
     newsletter: {
       heading: "ニュースレター",
-      lead: "新しい記事をメールで。それ以外は送りません。",
+      lead: "新しい記事を英語のメールでお届けします。それ以外は送りません。",
       email: "メールアドレス",
       subscribe: "購読する",
     },
@@ -147,7 +147,7 @@ export const LANGUAGES: Record<Locale, Language> = {
     alsoIn: "",
     newsletter: {
       heading: "Newsletter",
-      lead: "Cada post novo por email. Nada mais.",
+      lead: "Cada post novo por email, em inglês. Nada mais.",
       email: "Endereço de email",
       subscribe: "Inscrever-me",
     },
