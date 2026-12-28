@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "../src/i18n";
+import newsletter from "../src/newsletter.json";
 
 // Reads what `pnpm build` left in dist/, which is what a merge publishes.
 
@@ -10,7 +11,9 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = `${root}dist/`;
 if (!existsSync(`${dist}index.html`)) throw new Error("dist/ is missing: run `pnpm build` first");
 
-const files = readdirSync(dist, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/"));
+const files = readdirSync(dist, { recursive: true, encoding: "utf8" })
+  .filter((file) => statSync(`${dist}${file}`).isFile())
+  .map((file) => file.replaceAll("\\", "/"));
 const read = (file: string): string => readFileSync(`${dist}${file}`, "utf8");
 
 const unescape = (text: string): string =>
@@ -53,7 +56,7 @@ const drafts = sources.filter(({ draft }) => draft);
 const text = (html: string): string => unescape(html.replace(/<[^>]*>/g, "")).replace(/[\s`*'"‘’“”]+/g, "");
 
 describe("links", () => {
-  /** Whether an address of this site is served, and has the part it points at. */
+  /** Whether an address of this site is served as written, without a redirect, and has the part it points at. */
   const served = (href: string, from: string): boolean => {
     const { pathname, hash } = new URL(href, `${SITE}${from}`);
     const page = pages.get(pathname);
@@ -127,12 +130,16 @@ describe("the newsletter's forms", () => {
   const forms = (html: string, action: string): string[] =>
     [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map(([form]) => form).filter((form) => attributes(form, "form", "action").includes(action));
 
-  it("every post asks for the address the Worker reads", () => {
+  it("every post asks for the address the Worker reads, and none while the newsletter is off", () => {
     const posts = [...pages].filter(([address]) => /^\/(?:[a-z-]+\/)?blog\/[^/]+\//.test(address));
     expect(posts.length).toBeGreaterThanOrEqual(published.length);
     for (const [address, html] of posts) {
       const [form = "", ...more] = forms(html, "/api/subscribe");
       expect(more, address).toEqual([]);
+      if (!newsletter.enabled) {
+        expect(form, address).toBe("");
+        continue;
+      }
       expect(attributes(form, "form", "method"), address).toEqual(["post"]);
       expect(attributes(form, "input", "name").toSorted(), address).toEqual(["email", "website"]);
     }
