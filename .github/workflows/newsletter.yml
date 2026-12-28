@@ -5,13 +5,17 @@ name: Newsletter
 # Does nothing while src/newsletter.json says "enabled": false.
 
 on:
+  # Cloudflare has deployed: a post published by it goes out now.
+  check_run:
+    types: [completed]
+  # GitHub runs this hours apart, whatever the cron says: it is here for what the deploy missed.
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
-
-concurrency:
-  group: newsletter
-  cancel-in-progress: false
+    inputs:
+      test:
+        description: "The slug of a published post, to mail it to privacy@bounda.dev and nobody else"
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +23,17 @@ permissions:
 jobs:
   send:
     name: Send new posts
+    # Every check of every branch starts this workflow; only the deploy of main goes on.
+    if: >-
+      github.event_name != 'check_run' ||
+      (github.event.check_run.name == 'Workers Builds: bounda-website' &&
+      github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
+      github.event.check_run.conclusion == 'success' &&
+      github.event.check_run.check_suite.head_branch == 'main')
+    # On the job, so that a check that is skipped never takes the place of a run that waits.
+    concurrency:
+      group: newsletter
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,11 +41,20 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24.24.0
-      - run: node scripts/newsletter.mjs
+      - name: Mail one post to ourselves
+        if: ${{ inputs.test }}
+        run: node scripts/newsletter.mjs --test "$SLUG"
+        env:
+          SLUG: ${{ inputs.test }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      - name: Send what is missing
+        if: ${{ !inputs.test }}
+        run: node scripts/newsletter.mjs
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       # Whatever became of the posts: the privacy page gives this a deadline.
-      - run: node scripts/unsubscribed.mjs
-        if: ${{ !cancelled() }}
+      - name: Delete whoever unsubscribed
+        if: ${{ !cancelled() && !inputs.test }}
+        run: node scripts/unsubscribed.mjs
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

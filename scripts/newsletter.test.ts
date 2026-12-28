@@ -28,6 +28,8 @@ const config = { enabled: true, from: "Bounda <newsletter@example.com>", segment
 const DAY = 24 * 60 * 60 * 1000;
 const since = new Date(config.since).getTime();
 const address = (slug: string) => `https://bounda.dev/blog/${slug}/`;
+/** What the broadcast of a post is named, by which the script knows it was sent. */
+const nameOf = (slug: string, day: number) => `${new Date(since + day * DAY).toISOString().slice(0, 10)} ${address(slug)}`;
 const post = (slug: string, day: number, more: Partial<Post> = {}): Post => ({
   slug,
   title: `The post ${slug}`,
@@ -40,6 +42,8 @@ let posts: readonly Post[];
 /** The names Resend holds, a page each two. */
 let names: string[];
 let sent: Broadcast[];
+let feedStatus: number;
+let mailed: { readonly to: readonly string[]; readonly subject: string; readonly html: string }[];
 let refused: string | undefined;
 /** Who is in the segment, a page each two. */
 let contacts: { readonly id: string; readonly email: string; readonly unsubscribed: boolean }[];
@@ -57,7 +61,7 @@ const answer = async (method: string, address: string, body: string): Promise<{ 
       site: "https://bounda.dev",
       items: posts.map(({ title, slug, date, content }) => ({ title, link: `/blog/${slug}/`, pubDate: date, content })),
     });
-    return { status: 200, text };
+    return { status: feedStatus, text };
   }
   if (url.origin === "https://api.resend.com" && url.pathname === "/broadcasts") {
     if (method === "GET") {
@@ -81,6 +85,10 @@ const answer = async (method: string, address: string, body: string): Promise<{ 
     contacts = contacts.filter((contact) => contact.id !== id);
     return { status: 200, text: '{"deleted":true}' };
   }
+  if (address === "https://api.resend.com/emails" && method === "POST") {
+    mailed.push(JSON.parse(body));
+    return { status: 200, text: '{"id":"1"}' };
+  }
   unexpected.push(`${method} ${address}`);
   return { status: 404, text: "" };
 };
@@ -101,6 +109,8 @@ beforeEach(() => {
   posts = [];
   names = [];
   sent = [];
+  feedStatus = 200;
+  mailed = [];
   refused = undefined;
   contacts = [];
   unexpected = [];
@@ -140,16 +150,17 @@ describe("sending new posts", () => {
     expect(sent).toHaveLength(1);
     const [broadcast] = sent as [Broadcast];
     expect(broadcast).toMatchObject({
-      name: address("new"),
+      name: nameOf("new", 1),
       subject: 'Forget "Ana" & <everyone>',
       from: config.from,
       segment_id: config.segment,
       send: true,
     });
     expect(broadcast.html).toContain("Forget &quot;Ana&quot; &amp; &lt;everyone&gt;</a></h1>");
-    expect(broadcast.html).toContain(
+    expect(broadcast.html.replace(/<(a|img|pre|code) style="[^"]*"/g, "<$1")).toContain(
       '<p>Hi &amp; bye, <a href="https://bounda.dev/blog/other/">other</a> <img src="https://bounda.dev/a.png"></p>\n<pre><code>a &lt; b\n  c</code></pre>',
     );
+    for (const element of ["pre", "img"]) expect(broadcast.html).toMatch(new RegExp(`<${element} style="[^"]*(white-space:pre-wrap|max-width:100%)`));
     expect(broadcast.html).toContain(`href="${address("new")}"`);
     expect(broadcast.html).toContain('href="{{{RESEND_UNSUBSCRIBE_URL}}}"');
   });
@@ -165,12 +176,12 @@ describe("sending new posts", () => {
   });
 
   it("finds a post already sent on any page of Resend's list", async () => {
-    names = [address("a"), address("b"), address("c"), address("d"), address("sent")];
+    names = [...["a", "b", "c", "d"].map((slug) => nameOf(slug, 0)), nameOf("sent", 1)];
     posts = [post("sent", 1), post("new", 2)];
 
     await run();
 
-    expect(sent.map(({ name }) => name)).toEqual([address("new")]);
+    expect(sent.map(({ name }) => name)).toEqual([nameOf("new", 2)]);
   });
 
   it("leaves out the posts from before the newsletter, and sends the rest oldest first", async () => {
@@ -178,12 +189,12 @@ describe("sending new posts", () => {
 
     await run();
 
-    expect(sent.map(({ name }) => name)).toEqual([address("first"), address("second"), address("third")]);
+    expect(sent.map(({ name }) => name)).toEqual([nameOf("first", 0), nameOf("second", 4), nameOf("third", 9)]);
   });
 
   it("fails when Resend refuses one, and the next run sends only what is missing", async () => {
     posts = [post("first", 1), post("second", 2)];
-    refused = address("second");
+    refused = nameOf("second", 2);
 
     const failed = await run();
     expect(failed.code).not.toBe(0);
@@ -191,7 +202,7 @@ describe("sending new posts", () => {
 
     refused = undefined;
     expect((await run()).code).toBe(0);
-    expect(sent.map(({ name }) => name)).toEqual([address("first"), address("second")]);
+    expect(sent.map(({ name }) => name)).toEqual([nameOf("first", 1), nameOf("second", 2)]);
   });
 
   it("only says what it would send with --dry-run", async () => {
@@ -202,6 +213,64 @@ describe("sending new posts", () => {
     expect(code).toBe(0);
     expect(output).toContain(`would send ${address("new")}`);
     expect(sent).toEqual([]);
+  });
+
+  it("sends a post once though its address changes later", async () => {
+    posts = [post("old-name", 1), post("other", 2)];
+    await run();
+    posts = [post("new-name", 1), post("other", 2)];
+
+    const { code, output } = await run();
+    expect(code).toBe(0);
+    expect(output).toContain(`${address("new-name")} taken for ${address("old-name")}`);
+    expect(sent.map(({ name }) => name)).toEqual([nameOf("old-name", 1), nameOf("other", 2)]);
+
+    posts = [post("new-name", 1), post("another", 1), post("other", 2)];
+    await run();
+    expect(sent.map(({ name }) => name)).toEqual([nameOf("old-name", 1), nameOf("other", 2), nameOf("another", 1)]);
+  });
+
+  it("knows a post sent when broadcasts were named after the address alone", async () => {
+    names = [address("new")];
+    posts = [post("new", 1)];
+
+    await run();
+
+    expect(sent).toEqual([]);
+  });
+
+  it("sends both posts of one day, though the second comes later", async () => {
+    posts = [post("morning", 1)];
+    await run();
+    posts = [post("morning", 1), post("evening", 1)];
+    await run();
+
+    expect(sent.map(({ name }) => name)).toEqual([nameOf("morning", 1), nameOf("evening", 1)]);
+  });
+
+  it.each<[string, () => void]>([
+    ["does not answer", () => (feedStatus = 500)],
+    ["has no posts", () => (posts = [])],
+    ["has the new post without its text", () => (posts = [post("new", 1, { content: "" })])],
+  ])("fails, and sends nothing, when the feed %s", async (_, breakIt) => {
+    posts = [post("new", 1)];
+    breakIt();
+
+    expect((await run()).code).not.toBe(0);
+    expect(sent).toEqual([]);
+  });
+
+  it("mails one post to us and nobody else with --test", async () => {
+    posts = [post("old", -9), post("new", 1)];
+
+    expect((await run(["--test", "old"])).code).toBe(0);
+    expect(mailed).toMatchObject([{ to: ["privacy@bounda.dev"], subject: "[Test] The post old" }]);
+    expect(mailed[0]?.html).not.toContain("RESEND_UNSUBSCRIBE_URL");
+    expect(sent).toEqual([]);
+
+    expect((await run(["--test", "unknown"])).code).not.toBe(0);
+    expect((await run(["--test"])).code).not.toBe(0);
+    expect(mailed).toHaveLength(1);
   });
 
   it("sends nothing while it is off, and that is no failure", async () => {

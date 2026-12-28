@@ -21,6 +21,9 @@ pnpm test     # after a build: the newsletter, and what the build left in dist/
 (`worker/*.test.ts` inside workerd, `scripts/*.test.ts` in Node). Resend, GitHub's keys and the blog's
 feed are fakes inside the tests, so they need no secret and no network, and mail nobody.
 
+A post is mailed as soon as Cloudflare has deployed it. To see the email of a published one, run the
+*Newsletter* workflow by hand with its slug in `test`: it goes to privacy@bounda.dev and nobody else.
+
 `test/site.test.ts` reads `dist/`: links and anchors within the site, the feed carrying every post in
 full, drafts left out, the sitemap, and the fields of the newsletter's forms. How the page looks and the
 3D scene have no tests.
