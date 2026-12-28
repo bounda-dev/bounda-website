@@ -21,6 +21,9 @@ pnpm test     # the newsletter: worker/ and scripts/
 (`worker/*.test.ts` inside workerd, `scripts/*.test.ts` in Node). Resend, GitHub's keys and the blog's
 feed are fakes inside the tests, so they need no secret and no network, and mail nobody.
 
+A post is mailed as soon as Cloudflare has deployed it. To see the email of a published one, run the
+*Newsletter* workflow by hand with its slug in `test`: it goes to privacy@bounda.dev and nobody else.
+
 The 3D scene (`src/scripts/landing/scene.ts`) runs in a Web Worker on an OffscreenCanvas where the
 browser supports it, and on the page otherwise; `scene-client.ts` decides and `scene-worker.ts` is the
 worker. Either way the page paints its hero on the first frame and never blocks on three.js, which is
