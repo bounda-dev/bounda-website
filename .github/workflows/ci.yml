@@ -28,6 +28,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm test
       - run: pnpm build
 
   # The page's budget: 100 in Lighthouse, with a little slack for the runner. Its own job, so a slow

@@ -7,6 +7,7 @@
     "dev": "astro dev --host",
     "build": "astro build",
     "check": "astro check",
+    "test": "vitest run",
     "preview": "astro preview",
     "lighthouse": "node scripts/lighthouse.mjs"
   },
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@astrojs/sitemap": "3.7.8",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@fontsource/ibm-plex-sans": "5.3.1",
     "@fontsource/red-hat-mono": "5.3.1",
     "@fontsource/science-gothic": "5.3.1",
@@ -27,6 +29,7 @@
     "lighthouse": "13.9.1",
     "satori": "0.35.1",
     "typescript": "5.9.3",
+    "vitest": "5.1.2",
     "wrangler": "4.177.0"
   }
 }

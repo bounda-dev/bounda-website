@@ -14,7 +14,12 @@ what answers "what is this and why", so anything about *how* belongs there.
 pnpm install
 pnpm dev      # http://localhost:4321
 pnpm build    # dist/
+pnpm test     # the newsletter: worker/ and scripts/
 ```
+
+`worker/index.ts` and `scripts/newsletter.mjs`, the only code here that writes to people, have tests
+(`worker/*.test.ts` inside workerd, `scripts/*.test.ts` in Node). Resend, GitHub's keys and the blog's
+feed are fakes inside the tests, so they need no secret and no network, and mail nobody.
 
 The 3D scene (`src/scripts/landing/scene.ts`) runs in a Web Worker on an OffscreenCanvas where the
 browser supports it, and on the page otherwise; `scene-client.ts` decides and `scene-worker.ts` is the
