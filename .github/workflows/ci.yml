@@ -28,8 +28,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - run: pnpm test
       - run: pnpm build
+      # After the build: it also reads dist/, which is what a merge publishes.
+      - run: pnpm test
+      # What Cloudflare runs on main, short of publishing.
+      - run: pnpm exec wrangler deploy --dry-run
 
   # The page's budget: 100 in Lighthouse, with a little slack for the runner. Its own job, so a slow
   # runner never hides a type error, and the reports are kept either way.
