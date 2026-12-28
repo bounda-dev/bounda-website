@@ -10,5 +10,7 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
-  }
+  },
+  // How many confirmation emails one client can ask for: each goes to an address nobody has checked.
+  "ratelimits": [{ "name": "SIGNUPS", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }]
 }

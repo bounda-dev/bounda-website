@@ -10,12 +10,12 @@ import BaseLayout from "../../layouts/base.astro";
 // getStaticPaths runs on its own, so the states live inside it.
 export const getStaticPaths = (() =>
   Object.entries({
-    check: { title: "Check your inbox", text: "A link to confirm is on its way. Until you use it, you are not on the list." },
+    check: { title: "Check your inbox", text: "A link to confirm is on its way. Until you use it, you are not on the list. Only one is sent a day: if it is not there, look in spam." },
     confirm: { title: "One click to confirm", text: "Confirm, and each new post of the blog comes to this address." },
     confirmed: { title: "You are subscribed", text: "Each new post of the blog will come by email. Every email has a link to leave." },
     invalid: { title: "That address does not look right", text: "Go back and check it for a typo." },
     expired: { title: "This link has expired", text: "Confirmation links last 48 hours. Subscribe again from any post and a new one comes." },
-    failed: { title: "Something went wrong", text: "Nothing was saved. Try again in a few minutes." },
+    failed: { title: "Something went wrong", text: "Try again in a few minutes." },
   }).map(([state, page]) => ({ params: { state }, props: page }))) satisfies GetStaticPaths;
 
 interface Props {

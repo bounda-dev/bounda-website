@@ -1,3 +1,5 @@
+/// <reference types="@cloudflare/vitest-plugin/types" />
+import { env as bindings } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "./index";
 import { type Answer, type Call, fakeNetwork } from "./test-support";
@@ -22,6 +24,7 @@ const env = {
   },
   RESEND_API_KEY: "re_test",
   NEWSLETTER_SECRET: "a secret of the tests",
+  SIGNUPS: { limit: async () => ({ success: true }) },
 };
 
 const accepts: Answer = () => Response.json({ id: "1" });
@@ -104,6 +107,47 @@ describe("signing up", () => {
     expect(calls).toEqual([]);
   });
 
+  it("sends whoever asks twice in a day to the inbox, where the first email is", async () => {
+    const seen = new Map<string | null, string>();
+    // Resend's rule: the same key with another body is refused.
+    fakeNetwork(({ headers, body }) => {
+      const key = headers.get("Idempotency-Key");
+      const text = JSON.stringify(body);
+      if (seen.has(key) && seen.get(key) !== text) return Response.json({ name: "invalid_idempotent_request" }, { status: 409 });
+      seen.set(key, text);
+      return Response.json({ id: "1" });
+    });
+
+    expect(landing(await post("/api/subscribe", { email: "ana@example.com" }))).toBe("/newsletter/check/");
+    vi.setSystemTime(NOW.getTime() + HOUR);
+    expect(landing(await post("/api/subscribe", { email: "ana@example.com" }))).toBe("/newsletter/check/");
+    expect(seen.size).toBe(1);
+  });
+
+  it("sends nothing for a client that has asked too often", async () => {
+    const calls = fakeNetwork(accepts);
+    const counted: string[] = [];
+    const limited = { ...env, SIGNUPS: { limit: async ({ key }: { readonly key: string }) => (counted.push(key), { success: false }) } };
+    const from = (ip: string) =>
+      worker.fetch(
+        new Request(`${SITE}/api/subscribe`, { method: "POST", headers: { "CF-Connecting-IP": ip }, body: new URLSearchParams({ email: "ana@example.com" }) }),
+        limited,
+      );
+
+    for (const ip of ["203.0.113.7", "2001:db8:1:2:3:4:5:6", "2001:db8:1:2::9", "2001:db8::9"]) {
+      expect(landing(await from(ip))).toBe("/newsletter/failed/");
+    }
+    expect(counted).toEqual(["203.0.113.7", "2001:db8:1:2", "2001:db8:1:2", "2001:db8:0:0"]);
+    expect(calls).toEqual([]);
+  });
+
+  it("counts against the limit set in wrangler.jsonc", async () => {
+    const { SIGNUPS } = bindings as unknown as Parameters<typeof worker.fetch>[1];
+    const answers = [];
+    for (let i = 0; i < 4; i++) answers.push((await SIGNUPS.limit({ key: "a client" })).success);
+    expect(answers).toEqual([true, true, true, false]);
+  });
+
   it("says so when the email cannot be sent", async () => {
     fakeNetwork(refuses);
 
@@ -135,12 +179,17 @@ describe("confirming", () => {
         url: "https://api.resend.com/contacts",
         body: { email: "ana@example.com", unsubscribed: false, segments: [{ id: newsletter.segment }] },
       },
+      { method: "PATCH", body: { unsubscribed: false } },
+      { method: "POST", url: `https://api.resend.com/contacts/ana%40example.com/segments/${newsletter.segment}` },
     ]);
   });
 
-  it("subscribes again an address Resend refuses to create, and puts it back on the list", async () => {
+  it.each<[string, Answer]>([
+    ["refuses to create", refuses],
+    ["says it created and leaves as it was", accepts],
+  ])("subscribes again an address Resend %s, and puts it back on the list", async (_, create) => {
     const token = await tokenFor("ana+blog@example.com");
-    const calls = fakeNetwork((call) => (call.url.endsWith("/contacts") ? refuses(call) : accepts(call)));
+    const calls = fakeNetwork((call) => (call.url.endsWith("/contacts") ? create(call) : accepts(call)));
 
     expect(landing(await post("/api/confirm", { t: token }))).toBe("/newsletter/confirmed/");
     const contact = "https://api.resend.com/contacts/ana%2Bblog%40example.com";
