@@ -1,6 +1,6 @@
 import { type Article, AUTHOR, readingMinutes } from "../blog";
 import { formatDate, LANGUAGES, postPath } from "../i18n";
-import { BONE, DISPLAY, escapeHtml, frame, LABEL, MONO } from "./frame";
+import { BONE, DISPLAY, escapeHtml, frame, image, LABEL, MONO } from "./frame";
 
 // A post as scripts/newsletter.mjs mails it: the page of the blog, in the order the page has.
 
@@ -64,12 +64,12 @@ export const postEmail = (article: Article): string => {
     title,
     preview: description,
     body: `<p style="margin:44px 0 12px;color:${BONE.muted};${LABEL}"><a href="${SITE}/blog/" style="color:${BONE.muted};text-decoration:none;">${text.blog}</a>&nbsp; / &nbsp;${text.kinds[kind]}</p>
-<h1 style="margin:0 0 16px;font-family:${DISPLAY};font-weight:600;font-size:34px;line-height:1.15;"><a href="${link}" style="color:${BONE.text};text-decoration:none;"><img src="${link}title.png" width="${TITLE_WIDTH}" alt="${escapeHtml(title)}" style="display:block;width:100%;max-width:${TITLE_WIDTH}px;height:auto;border:0;"></a></h1>
+<h1 style="margin:0 0 16px;font-family:${DISPLAY};font-weight:600;font-size:34px;line-height:1.15;"><a href="${link}" style="color:${BONE.text};text-decoration:none;">${image({ src: `${link}title.png`, width: TITLE_WIDTH, alt: title, style: `width:100%;max-width:${TITLE_WIDTH}px;height:auto;` })}</a></h1>
 <p style="margin:0 0 24px;font-size:18px;line-height:1.55;color:${BONE.muted};">${escapeHtml(description)}</p>
 <p style="margin:0 0 ${tryIt ? 12 : 40}px;padding:18px 0 0;border-top:${RULE};font-family:${MONO};font-size:12px;color:${BONE.muted};">${item(`${text.by} <a href="${AUTHOR.url}" style="color:${BONE.text};text-decoration:none;">${AUTHOR.name}</a>`)}${item(formatDate("en", date))}${item(text.minutes(readingMinutes(article)))}</p>
 ${tryIt ? `<p style="margin:0 0 40px;"><a href="${escapeHtml(tryIt.href)}" style="color:${BONE.text};text-decoration:none;${LABEL}">${text.seeItRun} <span style="color:${BONE.accent};">&mdash;</span></a></p>` : ""}
 ${content(article.entry.rendered?.html ?? "")}
-<div align="right"><img src="${SITE}/newsletter/close.png" width="14" height="26" alt="" style="border:0;"></div>`,
+${image({ src: `${SITE}/newsletter/close.png`, width: 14, height: 26, alt: "", style: "margin:0 0 0 auto;" })}`,
     footer: `<a href="${link}" style="${quiet}">Read it on the blog</a>. You get this because you subscribed at bounda.dev.<br><a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="${quiet}">Unsubscribe</a> &nbsp;·&nbsp; <a href="${SITE}/privacy/" style="${quiet}">Privacy</a>`,
   });
 };

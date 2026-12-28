@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BONE } from "../src/email/frame";
+import { BASALT, BONE } from "../src/email/frame";
 import { LOCALES } from "../src/i18n";
 import newsletter from "../src/newsletter.json";
 
@@ -144,8 +144,19 @@ describe("the emails", () => {
   });
 
   it("are in the colours of the site", () => {
-    const [bone = ""] = readFileSync(`${root}src/styles/tokens.css`, "utf8").match(/:root \{[^}]*\}/) ?? [];
+    const tokens = readFileSync(`${root}src/styles/tokens.css`, "utf8");
+    const [bone = ""] = tokens.match(/:root \{[^}]*\}/) ?? [];
+    const [basalt = ""] = tokens.match(/:root\[data-theme="dark"\] \{[^}]*\}/) ?? [];
     for (const [token, value] of Object.entries(BONE)) expect(bone).toContain(`--${token}: ${value};`);
+    for (const [token, value] of Object.entries(BASALT)) expect(basalt).toContain(`--${token}: ${value};`);
+  });
+
+  it.each(published)("$slug has every colour in dark mode too", ({ slug }) => {
+    const html = read(`blog/${slug}/email.html`);
+    const [dark = ""] = html.match(/@media \(prefers-color-scheme:dark\)\{.*?\}\}/) ?? [];
+    const used = new Set([...html.matchAll(/ style="([^"]*)"/g)].flatMap(([, style = ""]) => style.match(/(?:color:|background:|solid )#[\da-f]{6}/g) ?? []));
+    expect(used.size).toBeGreaterThan(5);
+    for (const colour of used) expect(dark).toContain(`[style*="${colour}"]`);
   });
 });
 

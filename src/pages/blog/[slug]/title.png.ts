@@ -1,5 +1,6 @@
 import type { APIRoute, GetStaticPaths } from "astro";
 import { type Article, articles } from "../../../blog";
+import { BONE } from "../../../email/frame";
 import { TITLE_WIDTH } from "../../../email/post";
 import { titleImage } from "../../../social-card";
 
@@ -8,4 +9,4 @@ export const getStaticPaths = (async () =>
   (await articles("en")).map((article) => ({ params: { slug: article.slug }, props: { article } }))) satisfies GetStaticPaths;
 
 export const GET: APIRoute<{ readonly article: Article }> = async ({ props: { article } }) =>
-  new Response(await titleImage(article.title, TITLE_WIDTH), { headers: { "Content-Type": "image/png" } });
+  new Response(await titleImage(article.title, TITLE_WIDTH, BONE), { headers: { "Content-Type": "image/png" } });

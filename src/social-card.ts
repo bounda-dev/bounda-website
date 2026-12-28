@@ -4,7 +4,6 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import lockupSvg from "../brand/lockup-on-basalt.svg?raw";
 import type { Article } from "./blog";
-import { BONE } from "./email/frame";
 import { formatDate, LANGUAGES } from "./i18n";
 
 // The card a post shows when it is shared, drawn at build in Basalt as the docs draw theirs
@@ -181,15 +180,15 @@ export const articleCard = (article: Article): Promise<Uint8Array<ArrayBuffer>> 
   });
 };
 
-/** A title alone, in the display face on Bone, at twice the width it is shown at. */
-export const titleImage = async (title: string, width: number): Promise<Uint8Array<ArrayBuffer>> => {
+/** A title alone, in the display face, at twice the width it is shown at. */
+export const titleImage = async (title: string, width: number, ground: { readonly bg: string; readonly text: string }): Promise<Uint8Array<ArrayBuffer>> => {
   const drawn = node(
     "div",
     {
       display: "flex",
       width,
-      background: BONE.bg,
-      color: BONE.text,
+      background: ground.bg,
+      color: ground.text,
       fontFamily: "Science Gothic",
       fontWeight: 600,
       fontSize: title.length > 32 ? 36 : 42,
