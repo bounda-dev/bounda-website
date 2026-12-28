@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { getRssString } from "@astrojs/rss";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-// Runs the script as the workflow does, against a feed and a Resend that live in this file.
+// Runs the scripts as the workflow does, against a feed and a Resend that live in this file.
 
 interface Post {
   readonly title: string;
@@ -41,6 +41,8 @@ let posts: readonly Post[];
 let names: string[];
 let sent: Broadcast[];
 let refused: string | undefined;
+/** Who is in the segment, a page each two. */
+let contacts: { readonly id: string; readonly email: string; readonly unsubscribed: boolean }[];
 let unexpected: string[];
 
 const PAGE = 2;
@@ -69,6 +71,16 @@ const answer = async (method: string, address: string, body: string): Promise<{ 
     names.push(broadcast.name);
     return { status: 200, text: '{"id":"1"}' };
   }
+  if (url.origin === "https://api.resend.com" && method === "GET" && url.pathname === `/segments/${config.segment}/contacts`) {
+    const start = contacts.findIndex(({ id }) => id === url.searchParams.get("after")) + 1;
+    return { status: 200, text: JSON.stringify({ data: contacts.slice(start, start + PAGE), has_more: start + PAGE < contacts.length }) };
+  }
+  if (url.origin === "https://api.resend.com" && method === "DELETE" && url.pathname.startsWith("/contacts/")) {
+    const id = url.pathname.slice("/contacts/".length);
+    if (id === refused) return { status: 500, text: "down" };
+    contacts = contacts.filter((contact) => contact.id !== id);
+    return { status: 200, text: '{"deleted":true}' };
+  }
   unexpected.push(`${method} ${address}`);
   return { status: 404, text: "" };
 };
@@ -90,14 +102,20 @@ beforeEach(() => {
   names = [];
   sent = [];
   refused = undefined;
+  contacts = [];
   unexpected = [];
 });
 
 const path = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
-const run = async (args: readonly string[] = [], key = "re_test", settings = config): Promise<{ code: number | null; output: string }> => {
+const run = async (
+  args: readonly string[] = [],
+  key = "re_test",
+  settings = config,
+  script = "./newsletter.mjs",
+): Promise<{ code: number | null; output: string }> => {
   const { port } = server.address() as AddressInfo;
-  const child = spawn(process.execPath, ["--import", new URL("./reroute.mjs", import.meta.url).href, path("./newsletter.mjs"), ...args], {
+  const child = spawn(process.execPath, ["--import", new URL("./reroute.mjs", import.meta.url).href, path(script), ...args], {
     env: { PATH: process.env.PATH, RESEND_API_KEY: key, TEST_SERVER: `http://127.0.0.1:${port}`, TEST_CONFIG: JSON.stringify(settings) },
   });
   let output = "";
@@ -198,5 +216,38 @@ describe("sending new posts", () => {
 
     expect((await run([], "")).code).toBe(1);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("deleting whoever unsubscribed", () => {
+  const forget = (settings = config) => run([], "re_test", settings, "./unsubscribed.mjs");
+  const contact = (id: string, unsubscribed: boolean) => ({ id, email: `${id}@example.com`, unsubscribed });
+
+  it("deletes them, on every page, keeps everyone else, and names nobody in the log", async () => {
+    contacts = [contact("a", true), contact("b", false), contact("c", true), contact("d", false), contact("e", true)];
+
+    const { code, output } = await forget();
+
+    expect(code).toBe(0);
+    expect(contacts.map(({ id }) => id)).toEqual(["b", "d"]);
+    expect(output).toContain("deleted 3");
+    expect(output).not.toContain("@example.com");
+  });
+
+  it("fails when Resend refuses, and the next run deletes who is left", async () => {
+    contacts = [contact("a", true), contact("b", true)];
+    refused = "b";
+    expect((await forget()).code).not.toBe(0);
+
+    refused = undefined;
+    expect((await forget()).code).toBe(0);
+    expect(contacts).toEqual([]);
+  });
+
+  it("touches nobody while the newsletter is off", async () => {
+    contacts = [contact("a", true)];
+
+    expect((await forget({ ...config, enabled: false })).code).toBe(0);
+    expect(contacts).toHaveLength(1);
   });
 });

@@ -61,7 +61,7 @@ const network = async (resend: Answer): Promise<readonly Call[]> => {
 const toResend = (calls: readonly Call[]) => calls.filter(({ url }) => url.startsWith("https://api.resend.com/"));
 
 describe("counting the subscribers", () => {
-  it("tells a workflow of ours how many there are and how many left, over every page, and no address", async () => {
+  it("tells a workflow of ours how many there are, over every page, and no address", async () => {
     const calls = await network(({ url }) =>
       new URL(url).searchParams.get("after") === "b"
         ? Response.json({ data: [{ id: "c", email: "c@example.com", unsubscribed: false }], has_more: false })
@@ -78,7 +78,7 @@ describe("counting the subscribers", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(await response.json()).toEqual({ subscribed: 2, unsubscribed: 1 });
+    expect(await response.json()).toEqual({ subscribed: 2 });
     expect(toResend(calls).map(({ url }) => new URL(url).pathname)).toEqual(Array(2).fill(`/segments/${newsletter.segment}/contacts`));
   });
 
