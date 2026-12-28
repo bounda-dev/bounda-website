@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import newsletter from "../src/newsletter.json";
 import worker from "./index";
 import { type Answer, type Call, fakeNetwork } from "./test-support";
+
+// Settings of the tests' own, so turning the newsletter off in src/newsletter.json fails none of them.
+const newsletter = vi.hoisted(() => ({ enabled: true, from: "Bounda <newsletter@example.com>", segment: "the-segment", since: "2027-01-01" }));
+vi.mock("../src/newsletter.json", () => ({ default: newsletter }));
 
 const SITE = "https://bounda.dev";
 const NOW = new Date("2027-01-10T12:00:00Z");
@@ -56,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  newsletter.enabled = true;
 });
 
 describe("signing up", () => {
@@ -192,6 +196,14 @@ describe("any other request", () => {
     const calls = fakeNetwork(accepts);
 
     expect((await get(path)).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it("nothing answers while the newsletter is off", async () => {
+    newsletter.enabled = false;
+    const calls = fakeNetwork(accepts);
+
+    expect((await post("/api/subscribe", { email: "ana@example.com" })).status).toBe(404);
     expect(calls).toEqual([]);
   });
 

@@ -1,7 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import newsletter from "../src/newsletter.json";
 import worker from "./index";
 import { type Answer, type Call, fakeNetwork } from "./test-support";
+
+// Settings of the tests' own, so turning the newsletter off in src/newsletter.json fails none of them.
+const newsletter = vi.hoisted(() => ({ enabled: true, from: "Bounda <newsletter@example.com>", segment: "the-segment", since: "2027-01-01" }));
+vi.mock("../src/newsletter.json", () => ({ default: newsletter }));
 
 const ADDRESS = "https://bounda.dev/api/subscribers";
 const ISSUER = "https://token.actions.githubusercontent.com";

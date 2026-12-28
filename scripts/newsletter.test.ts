@@ -4,7 +4,6 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { getRssString } from "@astrojs/rss";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import config from "../src/newsletter.json";
 
 // Runs the script as the workflow does, against a feed and a Resend that live in this file.
 
@@ -23,6 +22,8 @@ interface Broadcast {
   readonly send: boolean;
   readonly html: string;
 }
+
+const config = { enabled: true, from: "Bounda <newsletter@example.com>", segment: "the-segment", since: "2027-01-01" };
 
 const DAY = 24 * 60 * 60 * 1000;
 const since = new Date(config.since).getTime();
@@ -94,10 +95,10 @@ beforeEach(() => {
 
 const path = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
-const run = async (args: readonly string[] = [], key = "re_test"): Promise<{ code: number | null; output: string }> => {
+const run = async (args: readonly string[] = [], key = "re_test", settings = config): Promise<{ code: number | null; output: string }> => {
   const { port } = server.address() as AddressInfo;
   const child = spawn(process.execPath, ["--import", new URL("./reroute.mjs", import.meta.url).href, path("./newsletter.mjs"), ...args], {
-    env: { PATH: process.env.PATH, RESEND_API_KEY: key, TEST_SERVER: `http://127.0.0.1:${port}` },
+    env: { PATH: process.env.PATH, RESEND_API_KEY: key, TEST_SERVER: `http://127.0.0.1:${port}`, TEST_CONFIG: JSON.stringify(settings) },
   });
   let output = "";
   child.stdout.on("data", (chunk) => (output += chunk));
@@ -182,6 +183,13 @@ describe("sending new posts", () => {
 
     expect(code).toBe(0);
     expect(output).toContain(`would send ${address("new")}`);
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing while it is off, and that is no failure", async () => {
+    posts = [post("new", 1)];
+
+    expect((await run([], "re_test", { ...config, enabled: false })).code).toBe(0);
     expect(sent).toEqual([]);
   });
 
