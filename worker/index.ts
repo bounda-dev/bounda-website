@@ -18,6 +18,7 @@ interface Env {
   readonly ASSETS: { fetch(request: Request | URL): Promise<Response> };
   readonly RESEND_API_KEY?: string;
   readonly NEWSLETTER_SECRET?: string;
+  readonly SIGNUPS: { limit(options: { readonly key: string }): Promise<{ readonly success: boolean }> };
 }
 
 declare class HTMLRewriter {
@@ -101,6 +102,14 @@ const confirmationEmail = (link: string) => ({
   ].join(""),
 });
 
+/** Whom a sign-up counts against: an IPv6 client holds a whole /64, so its addresses count as one. */
+const clientOf = (request: Request): string => {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "";
+  if (!ip.includes(":")) return ip;
+  const [head = ""] = ip.split("::");
+  return [...head.split(":"), "0", "0", "0", "0"].slice(0, 4).join(":");
+};
+
 const subscribe = async (request: Request, env: Env, secret: string): Promise<Response> => {
   const form = await formOf(request);
   // The trap field is hidden from people; whatever fills it is a bot, told nothing.
@@ -110,9 +119,12 @@ const subscribe = async (request: Request, env: Env, secret: string): Promise<Re
     .toLowerCase();
   if (email.length > 254 || !EMAIL.test(email)) return to(request, "/newsletter/invalid/");
 
+  if (!(await env.SIGNUPS.limit({ key: clientOf(request) })).success) return to(request, "/newsletter/failed/");
+
   const token = await sign(secret, email, Date.now());
   const link = new URL(`/api/confirm?t=${token}`, request.url).href;
-  // One confirmation per address per day, however often the form is sent: Resend drops repeats.
+  // One confirmation per address per day, however often the form is sent. Resend answers a repeat
+  // with 409, because its link carries another expiry: the first email is the one to look for.
   const day = new Date().toISOString().slice(0, 10);
   const sent = await resend(
     env,
@@ -121,7 +133,7 @@ const subscribe = async (request: Request, env: Env, secret: string): Promise<Re
     { from: newsletter.from, to: [email], ...confirmationEmail(link) },
     { "Idempotency-Key": `confirm/${await sha256(email)}/${day}` },
   );
-  return to(request, sent.ok ? "/newsletter/check/" : "/newsletter/failed/");
+  return to(request, sent.ok || sent.status === 409 ? "/newsletter/check/" : "/newsletter/failed/");
 };
 
 /** The confirmation page, with the token in its form. */

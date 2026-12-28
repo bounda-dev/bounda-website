@@ -12,6 +12,7 @@ const env = {
   ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },
   RESEND_API_KEY: "re_test",
   NEWSLETTER_SECRET: "a secret of the tests",
+  SIGNUPS: { limit: async () => ({ success: true }) },
 };
 
 const RS256 = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
