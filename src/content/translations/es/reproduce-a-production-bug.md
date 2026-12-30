@@ -57,7 +57,7 @@ Todo esto se puede hacer a mano, y para un fallo suelto merece la pena. Bounda l
 
 ## Con un comando
 
-[Bounda](https://bounda.dev) es el framework de TypeScript que estoy haciendo, y esto es lo principal
+[Bounda](https://bounda.dev) es un framework de TypeScript, y esto es lo principal
 de la versión 0.9.0, que sale hoy. Usa event sourcing: en vez de guardar cómo está un pedido, guarda
 cada cosa que le pasa, como en la tabla de arriba. Por eso puede volver al momento del fallo. Y como al
 definir cada dato indicas si es personal, también sabe qué tiene que cambiar.
