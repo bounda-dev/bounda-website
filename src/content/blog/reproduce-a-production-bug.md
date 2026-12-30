@@ -61,7 +61,7 @@ command.
 
 ## With one command
 
-[Bounda](https://bounda.dev) is the TypeScript framework I am building, and this is the headline feature
+[Bounda](https://bounda.dev) is a TypeScript framework, and this is the headline feature
 of version 0.9.0, out today. It uses event sourcing: instead of storing how an order is, it stores each
 thing that happens to it, as in the table above. That is why it can go back to the moment of the
 failure. And since you say whether each piece of data is personal when you define it, it also knows
